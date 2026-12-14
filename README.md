@@ -31,4 +31,4 @@ SELLER_WALLET_ADDRESS=0xYourPayoutAddress npm start
 ## Security / limits
 No keys handled, no user funds held. 1–10 addresses/call, 10s timeouts, concurrency cap, partial failures return 200 with named errors. EVM only; Merkl + Polymarket coverage. Not audited.
 
-Built by Joshua with Muse.
+Built by Joshua.
