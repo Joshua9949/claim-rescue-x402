@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: claim-rescue-x402
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: SELLER_WALLET_ADDRESS
+        value: "0x64359a9dE7d4836BBAD0FB9EB0A21231d70DD741"
+      - key: NODE_VERSION
+        value: "22"

@@ -1,0 +1,21 @@
+{
+  "name": "claim-rescue-x402-seller",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@circle-fin/x402-batching": "^4.0.0",
+    "@x402/core": "^2.34.0",
+    "@x402/evm": "^2.34.0",
+    "express": "^5.3.0",
+    "viem": "^2.58.13"
+  },
+  "type": "module"
+}
