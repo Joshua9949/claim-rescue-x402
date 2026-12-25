@@ -69,4 +69,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal error." });
 });
 
-app.listen(PORT, () => console.log(`claim-rescue x402 seller on :${PORT} seller=${SELLER} network=eip155:5042002 price=$0.005`));
+if (!process.env.VERCEL) app.listen(PORT, () => console.log(`claim-rescue x402 seller on :${PORT} seller=${SELLER} network=eip155:5042002 price=$0.005`));
+
+export default app;
