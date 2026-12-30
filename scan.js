@@ -67,15 +67,22 @@ function parseMerkl(data, chainId, address) {
     const token = r.token ?? {};
     const diff = rawDiff(r.amount, r.claimed);
     if (diff === 0 || diff === 0n) continue;
-    const decimals = typeof token.decimals === "number" ? token.decimals : 18;
+    // Absurd decimals (malformed/fake upstream token) must not reach
+        // fromBaseUnits/Number: decimals=5e6 made a multi-MB string whose
+        // Number() parse hung >20s in local audit 2026-12-30.
+        const decimalsOk = Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 36;
+        const decimals = decimalsOk ? token.decimals : 18;
     let human, amountPlain;
     if (typeof diff === "bigint") { amountPlain = fromBaseUnits(diff.toString(), decimals); human = Number(amountPlain); }
     else { human = diff / Math.pow(10, decimals); amountPlain = String(human); }
     if (!(human > 0)) continue;
     const symbol = token.symbol ? String(token.symbol) : null;
-    const suspicious = suspiciousMajor(symbol, human);
+    // Non-finite human (e.g. 10^400 base units) is unverified, never priced:
+        // Infinity usd previously made totalCountedUsd Infinity -> JSON null.
+        const suspicious = suspiciousMajor(symbol, human) || !decimalsOk || !Number.isFinite(human);
     const price = typeof token.price === "number" && token.price > 0 ? token.price : null;
-    const usd = !suspicious && price != null ? human * price : null;
+    const usdRaw = !suspicious && price != null ? human * price : null;
+        const usd = usdRaw != null && Number.isFinite(usdRaw) ? usdRaw : null;
     const key = `${String(token.address ?? token.symbol ?? "?")}|${human}`;
     if (seen.has(key)) continue; seen.add(key);
     finds.push({
@@ -113,7 +120,7 @@ function parsePolymarket(data, address) {
       amountPlain: usd != null && usd > 0 ? String(usd) : null,
       usd, verdict: "wait", why: "", counted: usd != null && usd > 0.01,
       tokenAddress: null, tokenSymbol: "USDC", wallet: address,
-      claimUrl: slug ? `https://polymarket.com/event/${String(slug)}` : "https://polymarket.com/portfolio",
+      claimUrl: slug ? `https://polymarket.com/event/${encodeURIComponent(String(slug))}` : "https://polymarket.com/portfolio",
       claimLabel: "Redeem on Polymarket (official site)",
     });
   }
@@ -158,10 +165,15 @@ export function validateBody(body) {
 }
 
 export async function scanAddresses(addresses) {
-  const evm = [], solana = [], invalid = [];
+  const evm = [], solana = [], invalid = [], seenEvm = new Set();
   for (const a of addresses) {
     const t = a.trim(); if (!t) continue;
-    if (/^0x[0-9a-fA-F]{40}$/.test(t) && t.toLowerCase() !== ZERO) evm.push(t);
+    // Dedupe (case-insensitive): 10 copies of one address previously ran
+    // 10x the upstream fetches for one $0.005 payment (audit 2026-12-30).
+    if (/^0x[0-9a-fA-F]{40}$/.test(t) && t.toLowerCase() !== ZERO) {
+      const k = t.toLowerCase();
+      if (!seenEvm.has(k)) { seenEvm.add(k); evm.push(t); }
+    }
     else if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t) && !t.startsWith("0x")) solana.push(t);
     else invalid.push(t);
   }
